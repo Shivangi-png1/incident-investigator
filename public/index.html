@@ -1,0 +1,714 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Incident Investigator</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg: #0a0a0a;
+      --surface: #111111;
+      --border: #1e1e1e;
+      --green: #1D9E75;
+      --green-dim: rgba(29, 158, 117, 0.15);
+      --green-glow: rgba(29, 158, 117, 0.35);
+      --text: #d4d4d4;
+      --text-dim: #6b6b6b;
+      --red: #e05c5c;
+      --yellow: #e0b84a;
+      --blue: #5c9ee0;
+      --font: 'IBM Plex Mono', monospace;
+    }
+
+    html { font-size: 14px; }
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: var(--font);
+      min-height: 100vh;
+      line-height: 1.6;
+    }
+
+    /* ── header ── */
+    header {
+      border-bottom: 1px solid var(--border);
+      padding: 18px 24px;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+    .logo-dot {
+      width: 10px; height: 10px;
+      border-radius: 50%;
+      background: var(--green);
+      box-shadow: 0 0 8px var(--green-glow);
+      animation: pulse 2s infinite;
+    }
+    @keyframes pulse {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.4; }
+    }
+    header h1 { font-size: 1rem; font-weight: 600; color: var(--green); letter-spacing: 0.05em; }
+    header span { font-size: 0.75rem; color: var(--text-dim); margin-left: auto; }
+
+    /* ── layout ── */
+    main { max-width: 960px; margin: 0 auto; padding: 32px 24px 64px; }
+
+    /* ── section title ── */
+    .section-label {
+      font-size: 0.7rem;
+      letter-spacing: 0.12em;
+      color: var(--text-dim);
+      text-transform: uppercase;
+      margin-bottom: 12px;
+    }
+
+    /* ── tabs ── */
+    .tabs {
+      display: flex;
+      gap: 4px;
+      margin-bottom: 24px;
+      border-bottom: 1px solid var(--border);
+      padding-bottom: 0;
+      flex-wrap: wrap;
+    }
+    .tab {
+      background: none;
+      border: none;
+      border-bottom: 2px solid transparent;
+      color: var(--text-dim);
+      font-family: var(--font);
+      font-size: 0.8rem;
+      padding: 10px 16px;
+      cursor: pointer;
+      transition: color 0.15s, border-color 0.15s;
+      white-space: nowrap;
+      margin-bottom: -1px;
+    }
+    .tab:hover { color: var(--text); }
+    .tab.active { color: var(--green); border-bottom-color: var(--green); }
+
+    /* ── incident card ── */
+    .incident-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 24px;
+      margin-bottom: 24px;
+    }
+    .incident-header {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 16px;
+      flex-wrap: wrap;
+      margin-bottom: 20px;
+    }
+    .incident-title { font-size: 1.1rem; font-weight: 600; color: #eee; }
+    .incident-meta {
+      font-size: 0.75rem;
+      color: var(--text-dim);
+      margin-top: 4px;
+    }
+
+    /* ── badges ── */
+    .badge {
+      display: inline-block;
+      padding: 3px 10px;
+      border-radius: 3px;
+      font-size: 0.72rem;
+      font-weight: 600;
+      letter-spacing: 0.08em;
+      white-space: nowrap;
+    }
+    .badge-sev1 { background: rgba(224, 92, 92, 0.15); color: var(--red); border: 1px solid rgba(224, 92, 92, 0.3); }
+    .badge-sev2 { background: rgba(224, 184, 74, 0.15); color: var(--yellow); border: 1px solid rgba(224, 184, 74, 0.3); }
+    .badge-p1   { background: rgba(224, 92, 92, 0.12); color: var(--red); border: 1px solid rgba(224, 92, 92, 0.25); }
+    .badge-p2   { background: rgba(224, 184, 74, 0.12); color: var(--yellow); border: 1px solid rgba(224, 184, 74, 0.25); }
+    .badge-p3   { background: rgba(92, 158, 224, 0.12); color: var(--blue); border: 1px solid rgba(92, 158, 224, 0.25); }
+    .badge-class { background: var(--green-dim); color: var(--green); border: 1px solid rgba(29,158,117,0.3); }
+
+    /* ── metrics row ── */
+    .metrics {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 12px;
+      margin-bottom: 20px;
+    }
+    @media (max-width: 520px) { .metrics { grid-template-columns: 1fr; } }
+    .metric-card {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 4px;
+      padding: 14px;
+    }
+    .metric-label { font-size: 0.7rem; color: var(--text-dim); margin-bottom: 6px; letter-spacing: 0.06em; }
+    .metric-value { font-size: 1.4rem; font-weight: 600; color: var(--green); }
+    .metric-value.warn { color: var(--yellow); }
+    .metric-value.crit { color: var(--red); }
+
+    /* ── log block ── */
+    .log-label { font-size: 0.7rem; color: var(--text-dim); margin-bottom: 8px; letter-spacing: 0.08em; }
+    .log-block {
+      background: #060606;
+      border: 1px solid var(--border);
+      border-radius: 4px;
+      padding: 14px 16px;
+      height: 160px;
+      overflow-y: auto;
+      font-size: 0.72rem;
+      line-height: 1.8;
+      color: #888;
+    }
+    .log-block::-webkit-scrollbar { width: 4px; }
+    .log-block::-webkit-scrollbar-track { background: transparent; }
+    .log-block::-webkit-scrollbar-thumb { background: var(--border); border-radius: 2px; }
+    .log-line { display: flex; gap: 12px; }
+    .log-ts { color: #444; flex-shrink: 0; }
+    .log-err { color: var(--red); }
+    .log-warn { color: var(--yellow); }
+    .log-ok { color: var(--green); }
+
+    /* ── run button ── */
+    .run-btn {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      width: 100%;
+      padding: 14px;
+      background: var(--green-dim);
+      border: 1px solid var(--green);
+      border-radius: 4px;
+      color: var(--green);
+      font-family: var(--font);
+      font-size: 0.9rem;
+      font-weight: 600;
+      letter-spacing: 0.08em;
+      cursor: pointer;
+      transition: background 0.15s, box-shadow 0.15s;
+    }
+    .run-btn:hover:not(:disabled) {
+      background: rgba(29, 158, 117, 0.25);
+      box-shadow: 0 0 16px var(--green-glow);
+    }
+    .run-btn:disabled { opacity: 0.5; cursor: not-allowed; }
+    .run-btn svg { width: 16px; height: 16px; }
+
+    /* ── spinner ── */
+    .spinner {
+      width: 16px; height: 16px;
+      border: 2px solid var(--green-dim);
+      border-top-color: var(--green);
+      border-radius: 50%;
+      animation: spin 0.7s linear infinite;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    /* ── results ── */
+    #results {
+      opacity: 0;
+      transform: translateY(12px);
+      transition: opacity 0.4s ease, transform 0.4s ease;
+      pointer-events: none;
+    }
+    #results.visible {
+      opacity: 1;
+      transform: translateY(0);
+      pointer-events: auto;
+    }
+
+    .results-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 24px;
+      margin-top: 24px;
+    }
+    .results-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 20px;
+      flex-wrap: wrap;
+      gap: 10px;
+    }
+    .results-title { font-size: 0.85rem; font-weight: 600; color: #eee; letter-spacing: 0.04em; }
+
+    /* summary */
+    .summary-text {
+      font-size: 0.82rem;
+      color: var(--text);
+      line-height: 1.8;
+      margin-bottom: 24px;
+      padding: 14px 16px;
+      background: var(--bg);
+      border-left: 3px solid var(--green);
+      border-radius: 0 4px 4px 0;
+    }
+
+    /* root cause bars */
+    .causes { margin-bottom: 24px; }
+    .cause-row { margin-bottom: 12px; }
+    .cause-meta {
+      display: flex;
+      justify-content: space-between;
+      font-size: 0.75rem;
+      color: var(--text-dim);
+      margin-bottom: 4px;
+    }
+    .cause-label { color: var(--text); }
+    .bar-track {
+      height: 6px;
+      background: var(--border);
+      border-radius: 3px;
+      overflow: hidden;
+    }
+    .bar-fill {
+      height: 100%;
+      border-radius: 3px;
+      background: var(--green);
+      width: 0%;
+      transition: width 0.9s cubic-bezier(0.4, 0, 0.2, 1);
+    }
+
+    /* prevention */
+    .prevention { margin-bottom: 24px; }
+    .prevention-item {
+      display: flex;
+      gap: 12px;
+      align-items: flex-start;
+      padding: 10px 0;
+      border-bottom: 1px solid var(--border);
+      font-size: 0.8rem;
+    }
+    .prevention-item:last-child { border-bottom: none; }
+    .prevention-body { flex: 1; }
+    .prevention-action { color: var(--text); }
+    .prevention-owner { color: var(--text-dim); font-size: 0.72rem; margin-top: 2px; }
+
+    /* postmortem */
+    .postmortem-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 10px;
+    }
+    .postmortem-box {
+      background: #060606;
+      border: 1px solid var(--border);
+      border-radius: 4px;
+      padding: 16px;
+      font-size: 0.78rem;
+      line-height: 1.9;
+      color: #aaa;
+      white-space: pre-wrap;
+      max-height: 340px;
+      overflow-y: auto;
+    }
+    .postmortem-box::-webkit-scrollbar { width: 4px; }
+    .postmortem-box::-webkit-scrollbar-thumb { background: var(--border); border-radius: 2px; }
+
+    .copy-btn {
+      background: none;
+      border: 1px solid var(--border);
+      border-radius: 3px;
+      color: var(--text-dim);
+      font-family: var(--font);
+      font-size: 0.72rem;
+      padding: 4px 12px;
+      cursor: pointer;
+      transition: color 0.15s, border-color 0.15s;
+    }
+    .copy-btn:hover { color: var(--green); border-color: var(--green); }
+    .copy-btn.copied { color: var(--green); }
+
+    /* divider */
+    .divider {
+      height: 1px;
+      background: var(--border);
+      margin: 20px 0;
+    }
+
+    /* error state */
+    .error-box {
+      background: rgba(224, 92, 92, 0.08);
+      border: 1px solid rgba(224, 92, 92, 0.25);
+      border-radius: 4px;
+      color: var(--red);
+      padding: 14px 16px;
+      font-size: 0.8rem;
+      margin-top: 16px;
+    }
+  </style>
+</head>
+<body>
+
+<header>
+  <div class="logo-dot"></div>
+  <h1>INCIDENT INVESTIGATOR</h1>
+  <span>aws devops agent // prototype</span>
+</header>
+
+<main>
+  <p class="section-label">// select incident scenario</p>
+
+  <div class="tabs" role="tablist">
+    <button class="tab active" role="tab" data-idx="0">01 / Lambda timeout cascade</button>
+    <button class="tab" role="tab" data-idx="1">02 / RDS connection exhausted</button>
+    <button class="tab" role="tab" data-idx="2">03 / ECS deployment regression</button>
+  </div>
+
+  <!-- incident card (populated by JS) -->
+  <div class="incident-card" id="incident-card"></div>
+
+  <button class="run-btn" id="run-btn">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+      <circle cx="12" cy="12" r="10"/><polygon points="10 8 16 12 10 16 10 8"/>
+    </svg>
+    Run AI Investigation
+  </button>
+
+  <div id="error-container"></div>
+
+  <!-- results (hidden until populated) -->
+  <div id="results">
+    <div class="results-card">
+      <div class="results-header">
+        <span class="results-title">// investigation output</span>
+        <span class="badge badge-class" id="res-classification"></span>
+      </div>
+
+      <div class="summary-text" id="res-summary"></div>
+
+      <p class="section-label">// root cause analysis</p>
+      <div class="causes" id="res-causes"></div>
+
+      <div class="divider"></div>
+
+      <p class="section-label">// prevention &amp; remediation</p>
+      <div class="prevention" id="res-prevention"></div>
+
+      <div class="divider"></div>
+
+      <div class="postmortem-header">
+        <p class="section-label" style="margin:0">// postmortem draft</p>
+        <button class="copy-btn" id="copy-btn">copy</button>
+      </div>
+      <div class="postmortem-box" id="res-postmortem"></div>
+    </div>
+  </div>
+</main>
+
+<script>
+const SCENARIOS = [
+  {
+    title: 'Lambda Timeout Cascade',
+    severity: 'SEV-1',
+    severityClass: 'badge-sev1',
+    timestamp: '2025-04-28 03:47 UTC',
+    service: 'checkout-service / us-east-1',
+    metrics: [
+      { label: 'P99 LATENCY',      value: '14.8s',  cls: 'crit' },
+      { label: 'ERROR RATE',       value: '94%',    cls: 'crit' },
+      { label: 'AFFECTED USERS',   value: '18,000', cls: 'crit' },
+    ],
+    logs: [
+      { ts: '03:47:02', level: 'err',  msg: 'LAMBDA TIMEOUT checkout-handler duration=29938ms limit=30000ms' },
+      { ts: '03:47:04', level: 'err',  msg: 'DynamoDB ProvisionedThroughputExceededException table=orders-prod' },
+      { ts: '03:47:05', level: 'warn', msg: 'Retry attempt 3/3 for checkout-handler invocation-id=abc123' },
+      { ts: '03:47:07', level: 'err',  msg: 'RETRY STORM detected: 847 concurrent retries in flight' },
+      { ts: '03:47:09', level: 'err',  msg: 'SQS DLQ checkout-failures depth=1204 messages' },
+      { ts: '03:47:12', level: 'warn', msg: 'Revenue impact estimated $42K/min based on order volume drop' },
+      { ts: '03:47:18', level: 'err',  msg: 'Lambda concurrency throttle: reserved=500 in-use=500' },
+      { ts: '03:47:22', level: 'err',  msg: 'DynamoDB read capacity consumed=100% table=cart-sessions' },
+    ],
+    prompt: `Incident: Lambda Timeout Cascade
+Severity: SEV-1
+Timestamp: 2025-04-28 03:47 UTC
+Service: checkout-service / us-east-1
+P99 Latency: 14.8s
+Error Rate: 94%
+Affected Users: 18,000
+Revenue Impact: $42K/min
+
+Key log events:
+- Lambda TIMEOUT checkout-handler duration=29938ms limit=30000ms
+- DynamoDB ProvisionedThroughputExceededException table=orders-prod
+- Retry storm: 847 concurrent retries in flight
+- SQS DLQ checkout-failures depth=1204 messages
+- Lambda concurrency throttle: reserved=500 in-use=500
+- DynamoDB read capacity consumed 100% on cart-sessions
+
+Respond with this exact JSON (no markdown):
+{
+  "classification": "one sentence incident type",
+  "summary": "2-3 sentence plain English summary",
+  "rootCauses": [{"label": "short cause name", "confidence": 85}, {"label": "short cause name", "confidence": 62}, {"label": "short cause name", "confidence": 38}],
+  "prevention": [{"priority": "P1", "action": "specific action", "owner": "team name"}, {"priority": "P1", "action": "specific action", "owner": "team name"}, {"priority": "P2", "action": "specific action", "owner": "team name"}, {"priority": "P3", "action": "specific action", "owner": "team name"}],
+  "postmortem": "full postmortem with sections: ## Impact\n## Timeline\n## Root Cause\n## Action Items"
+}`
+  },
+  {
+    title: 'RDS Connection Exhausted',
+    severity: 'SEV-2',
+    severityClass: 'badge-sev2',
+    timestamp: '2025-04-27 14:22 UTC',
+    service: 'user-profile-api / eu-west-1',
+    metrics: [
+      { label: 'P99 LATENCY',    value: '8.1s',  cls: 'crit' },
+      { label: 'ERROR RATE',     value: '61%',   cls: 'warn' },
+      { label: 'AFFECTED USERS', value: '9,000', cls: 'warn' },
+    ],
+    logs: [
+      { ts: '14:22:01', level: 'err',  msg: 'RDS connections 451/500 (90%) on user-profile-db-prod' },
+      { ts: '14:22:03', level: 'err',  msg: 'FATAL: remaining connection slots reserved for superuser' },
+      { ts: '14:22:05', level: 'warn', msg: 'Connection pool wait_timeout exceeded for 38 requests' },
+      { ts: '14:22:08', level: 'err',  msg: 'Long-running query PID=8821 duration=420s state=idle in transaction' },
+      { ts: '14:22:11', level: 'warn', msg: 'PgBouncer pool_mode=session active_clients=448 max=500' },
+      { ts: '14:22:14', level: 'err',  msg: 'Deadlock detected on users table — transaction aborted' },
+      { ts: '14:22:19', level: 'warn', msg: 'Auto-vacuum not running — table bloat 4.2GB on users' },
+      { ts: '14:22:25', level: 'ok',   msg: 'DBA killed long-running queries PID=8821,8830 — connections freeing' },
+    ],
+    prompt: `Incident: RDS Connection Exhausted
+Severity: SEV-2
+Timestamp: 2025-04-27 14:22 UTC
+Service: user-profile-api / eu-west-1
+P99 Latency: 8.1s
+Error Rate: 61%
+Affected Users: 9,000
+
+Key log events:
+- RDS connections 451/500 (90%) on user-profile-db-prod
+- FATAL: remaining connection slots reserved for superuser
+- Long-running query PID=8821 duration=420s state=idle in transaction
+- PgBouncer pool_mode=session active_clients=448 max=500
+- Deadlock detected on users table — transaction aborted
+- Table bloat 4.2GB on users, auto-vacuum not running
+- DBA killed long-running queries — connections freeing
+
+Respond with this exact JSON (no markdown):
+{
+  "classification": "one sentence incident type",
+  "summary": "2-3 sentence plain English summary",
+  "rootCauses": [{"label": "short cause name", "confidence": 85}, {"label": "short cause name", "confidence": 62}, {"label": "short cause name", "confidence": 38}],
+  "prevention": [{"priority": "P1", "action": "specific action", "owner": "team name"}, {"priority": "P1", "action": "specific action", "owner": "team name"}, {"priority": "P2", "action": "specific action", "owner": "team name"}, {"priority": "P3", "action": "specific action", "owner": "team name"}],
+  "postmortem": "full postmortem with sections: ## Impact\n## Timeline\n## Root Cause\n## Action Items"
+}`
+  },
+  {
+    title: 'ECS Deployment Regression',
+    severity: 'SEV-2',
+    severityClass: 'badge-sev2',
+    timestamp: '2025-04-26 09:14 UTC',
+    service: 'order-service / ap-southeast-1',
+    metrics: [
+      { label: 'P99 LATENCY',    value: '3.2s',  cls: 'warn' },
+      { label: 'ERROR RATE',     value: '28%',   cls: 'warn' },
+      { label: 'AFFECTED USERS', value: '4,000', cls: 'warn' },
+    ],
+    logs: [
+      { ts: '09:14:00', level: 'ok',   msg: 'ECS deployment started order-service v2.5.0 (was v2.4.8)' },
+      { ts: '09:14:12', level: 'err',  msg: 'NullPointerException at OrderProcessor.java:247 processPayment()' },
+      { ts: '09:14:13', level: 'err',  msg: 'java.lang.NullPointerException: Cannot invoke getPaymentMethod() on null' },
+      { ts: '09:14:15', level: 'warn', msg: 'ECS health check failing 3/3 targets on order-service-tg-prod' },
+      { ts: '09:14:21', level: 'err',  msg: 'Task 8a3f2c stopped: health check grace period (30s) exceeded' },
+      { ts: '09:14:24', level: 'warn', msg: 'Deployment circuit breaker tripped — failure threshold 30% reached' },
+      { ts: '09:14:28', level: 'ok',   msg: 'Rollback initiated → order-service v2.4.8' },
+      { ts: '09:17:44', level: 'ok',   msg: 'Rollback complete — all tasks healthy, error rate normalising' },
+    ],
+    prompt: `Incident: ECS Deployment Regression
+Severity: SEV-2
+Timestamp: 2025-04-26 09:14 UTC
+Service: order-service / ap-southeast-1
+P99 Latency: 3.2s
+Error Rate: 28%
+Affected Users: 4,000
+
+Key log events:
+- ECS deployment started order-service v2.5.0 (was v2.4.8)
+- NullPointerException at OrderProcessor.java:247 processPayment()
+- Cannot invoke getPaymentMethod() on null
+- ECS health check failing 3/3 targets on order-service-tg-prod
+- Deployment circuit breaker tripped — failure threshold 30% reached
+- Rollback initiated → v2.4.8, complete in ~3.5 minutes
+
+Respond with this exact JSON (no markdown):
+{
+  "classification": "one sentence incident type",
+  "summary": "2-3 sentence plain English summary",
+  "rootCauses": [{"label": "short cause name", "confidence": 85}, {"label": "short cause name", "confidence": 62}, {"label": "short cause name", "confidence": 38}],
+  "prevention": [{"priority": "P1", "action": "specific action", "owner": "team name"}, {"priority": "P1", "action": "specific action", "owner": "team name"}, {"priority": "P2", "action": "specific action", "owner": "team name"}, {"priority": "P3", "action": "specific action", "owner": "team name"}],
+  "postmortem": "full postmortem with sections: ## Impact\n## Timeline\n## Root Cause\n## Action Items"
+}`
+  }
+];
+
+let activeIdx = 0;
+
+function renderCard(idx) {
+  const s = SCENARIOS[idx];
+  const logLines = s.logs.map(l => {
+    const cls = l.level === 'err' ? 'log-err' : l.level === 'warn' ? 'log-warn' : 'log-ok';
+    return `<div class="log-line"><span class="log-ts">${l.ts}</span><span class="${cls}">${escHtml(l.msg)}</span></div>`;
+  }).join('');
+
+  const metricCards = s.metrics.map(m =>
+    `<div class="metric-card">
+      <div class="metric-label">${m.label}</div>
+      <div class="metric-value ${m.cls}">${m.value}</div>
+    </div>`
+  ).join('');
+
+  document.getElementById('incident-card').innerHTML = `
+    <div class="incident-header">
+      <div>
+        <div class="incident-title">${s.title}</div>
+        <div class="incident-meta">${s.timestamp} &nbsp;·&nbsp; ${s.service}</div>
+      </div>
+      <span class="badge ${s.severityClass}">${s.severity}</span>
+    </div>
+    <div class="metrics">${metricCards}</div>
+    <div class="log-label">// live log stream</div>
+    <div class="log-block">${logLines}</div>
+  `;
+}
+
+function escHtml(str) {
+  return str.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+}
+
+// tab switching
+document.querySelectorAll('.tab').forEach(tab => {
+  tab.addEventListener('click', () => {
+    document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+    tab.classList.add('active');
+    activeIdx = parseInt(tab.dataset.idx, 10);
+    renderCard(activeIdx);
+    hideResults();
+    document.getElementById('error-container').innerHTML = '';
+  });
+});
+
+function hideResults() {
+  const el = document.getElementById('results');
+  el.classList.remove('visible');
+}
+
+function showResults(data) {
+  document.getElementById('res-classification').textContent = data.classification;
+  document.getElementById('res-summary').textContent = data.summary;
+
+  // root causes
+  const causesEl = document.getElementById('res-causes');
+  causesEl.innerHTML = data.rootCauses.map(c => `
+    <div class="cause-row">
+      <div class="cause-meta">
+        <span class="cause-label">${escHtml(c.label)}</span>
+        <span>${c.confidence}%</span>
+      </div>
+      <div class="bar-track"><div class="bar-fill" data-pct="${c.confidence}"></div></div>
+    </div>
+  `).join('');
+
+  // prevention
+  const prevEl = document.getElementById('res-prevention');
+  prevEl.innerHTML = data.prevention.map(p => {
+    const badgeCls = p.priority === 'P1' ? 'badge-p1' : p.priority === 'P2' ? 'badge-p2' : 'badge-p3';
+    return `
+      <div class="prevention-item">
+        <span class="badge ${badgeCls}">${p.priority}</span>
+        <div class="prevention-body">
+          <div class="prevention-action">${escHtml(p.action)}</div>
+          <div class="prevention-owner">owner: ${escHtml(p.owner)}</div>
+        </div>
+      </div>
+    `;
+  }).join('');
+
+  // postmortem
+  document.getElementById('res-postmortem').textContent = data.postmortem;
+
+  const el = document.getElementById('results');
+  el.classList.add('visible');
+  el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+
+  // animate bars after paint
+  requestAnimationFrame(() => {
+    requestAnimationFrame(() => {
+      document.querySelectorAll('.bar-fill').forEach(bar => {
+        bar.style.width = bar.dataset.pct + '%';
+      });
+    });
+  });
+}
+
+// copy button
+document.getElementById('copy-btn').addEventListener('click', function() {
+  const text = document.getElementById('res-postmortem').textContent;
+  navigator.clipboard.writeText(text).then(() => {
+    this.textContent = 'copied!';
+    this.classList.add('copied');
+    setTimeout(() => { this.textContent = 'copy'; this.classList.remove('copied'); }, 2000);
+  });
+});
+
+// run investigation
+document.getElementById('run-btn').addEventListener('click', async () => {
+  const btn = document.getElementById('run-btn');
+  btn.disabled = true;
+  btn.innerHTML = `<div class="spinner"></div> Agent investigating…`;
+  document.getElementById('error-container').innerHTML = '';
+  hideResults();
+
+  try {
+    const res = await fetch('/api/investigate', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ prompt: SCENARIOS[activeIdx].prompt }),
+    });
+
+    const raw = await res.json();
+
+    if (!res.ok) {
+      throw new Error(raw.error || `HTTP ${res.status}`);
+    }
+
+    // extract text content from Claude response
+    const content = raw.content?.[0]?.text;
+    if (!content) throw new Error('Unexpected API response shape');
+
+    let data;
+    try {
+      data = JSON.parse(content);
+    } catch {
+      // Claude sometimes wraps JSON in backticks despite instructions — strip it
+      const match = content.match(/```(?:json)?\s*([\s\S]*?)```/);
+      if (match) data = JSON.parse(match[1]);
+      else throw new Error('Could not parse JSON from response');
+    }
+
+    showResults(data);
+  } catch (err) {
+    document.getElementById('error-container').innerHTML =
+      `<div class="error-box">Investigation failed: ${escHtml(err.message)}</div>`;
+  } finally {
+    btn.disabled = false;
+    btn.innerHTML = `
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <circle cx="12" cy="12" r="10"/><polygon points="10 8 16 12 10 16 10 8"/>
+      </svg>
+      Run AI Investigation`;
+  }
+});
+
+// initial render
+renderCard(0);
+</script>
+</body>
+</html>
