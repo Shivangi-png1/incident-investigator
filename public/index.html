@@ -675,13 +675,18 @@ document.getElementById('run-btn').addEventListener('click', async () => {
 
     const raw = await res.json();
 
-    if (!res.ok) {
-      throw new Error(raw.error || `HTTP ${res.status}`);
+    // Anthropic errors nest the message under raw.error.message
+    if (!res.ok || raw.type === 'error') {
+      const err = raw.error;
+      const msg = typeof err === 'string'
+        ? err
+        : err?.message || `Request failed (HTTP ${res.status})`;
+      throw new Error(msg);
     }
 
     // extract text content from Claude response
     const content = raw.content?.[0]?.text;
-    if (!content) throw new Error('Unexpected API response shape');
+    if (!content) throw new Error('No content in API response — check your API key and credit balance');
 
     let data;
     try {
